@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="zh-CN" manifest="manifest.json">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.5, user-scalable=yes">
+    <title>Dan · 早睡打卡器</title>
+    
+    <!-- PWA 核心配置 -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="早睡打卡">
+    <meta name="theme-color" content="#1e3c72">
+    
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif; }
+        body {
+            background: linear-gradient(145deg, #1a2639 0%, #2c3e50 100%);
+            min-height: 100vh;
+            padding: 25px 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            color: #f0e9e0;
+        }
+        .container {
+            max-width: 550px;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border-radius: 48px 48px 32px 32px;
+            padding: 28px 24px;
+            box-shadow: 0 20px 35px rgba(0,0,0,0.4);
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        h1 {
+            font-size: 36px;
+            font-weight: 600;
+            margin-bottom: 5px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            color: #ffdab9;
+            letter-spacing: 2px;
+        }
+        .install-hint {
+            background: #3a5a7a;
+            border-radius: 50px;
+            padding: 12px 18px;
+            margin-bottom: 20px;
+            color: #ffefc0;
+            font-size: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border: 1px solid #9fc7e0;
+            display: none; /* 默认隐藏，JS检测到可安装时显示 */
+        }
+        .install-hint.show { display: flex; }
+        .time-box {
+            background: #0e1a26;
+            border-radius: 80px;
+            padding: 18px 25px;
+            margin-bottom: 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border: 1px solid #5680a7;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.5);
+        }
+        .now {
+            font-size: 28px;
+            font-weight: 700;
+            color: #f7e3b2;
+            font-family: monospace;
+            letter-spacing: 3px;
+        }
+        .target {
+            background: #3a4e68;
+            padding: 8px 20px;
+            border-radius: 50px;
+            color: #ffd78c;
+            font-weight: 600;
+            font-size: 18px;
+        }
+        .card {
+            background: #213040;
+            border-radius: 32px;
+            padding: 24px;
+            margin-bottom: 25px;
+            box-shadow: 0 8px 0 #0e151f;
+            border: 1px solid #546e85;
+        }
+        .score-area {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 18px;
+        }
+        .score-label { font-size: 20px; font-weight: 600; color: #ebcba0; }
+        .score-number { font-size: 48px; font-weight: 800; color: #ffb347; text-shadow: 0 3px 0 #7a4d1a; }
+        .streak {
+            background: #17212b;
+            border-radius: 30px;
+            padding: 14px 20px;
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 25px;
+            border: 1px solid #6b8cae;
+        }
+        .streak-item { text-align: center; }
+        .streak-label { font-size: 14px; color: #acbed8; }
+        .streak-value { font-size: 26px; font-weight: 700; color: #ffe5a3; }
+        .btn {
+            background: #e6b17e;
+            border: none;
+            border-bottom: 6px solid #9f6e4b;
+            color: #1a1e2c;
+            font-size: 28px;
+            font-weight: 700;
+            padding: 20px;
+            border-radius: 60px;
+            width: 100%;
+            cursor: pointer;
+            transition: 0.07s;
+            margin-bottom: 15px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 12px;
+            letter-spacing: 6px;
+        }
+        .btn:active { border-bottom-width: 2px; transform: translateY(4px); background: #ffc107; }
+        .btn:disabled { opacity: 0.5; border-bottom-width: 6px; transform: none; pointer-events: none; }
+        .history {
+            background: #1c2a38;
+            border-radius: 24px;
+            padding: 18px;
+            margin-top: 15px;
+        }
+        .history h3 { color: #cddcec; margin-bottom: 15px; font-size: 20px; display: flex; gap: 10px; }
+        .calendar { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-start; }
+        .day-badge {
+            background: #2e4255;
+            color: #aec9e0;
+            padding: 8px 14px;
+            border-radius: 50px;
+            font-size: 14px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            border: 1px solid #4f6f8c;
+        }
+        .day-badge.done { background: #3e6b5e; color: #ffefc0; border-color: #aad68c; }
+        .reset-btn {
+            background: none;
+            border: 1px solid #6f8b9f;
+            color: #d4e2f0;
+            padding: 8px 18px;
+            border-radius: 50px;
+            font-size: 14px;
+            cursor: pointer;
+            margin-top: 15px;
+            transition: 0.2s;
+        }
+        .reset-btn:hover { background: #3a5266; }
+        footer { margin-top: 25px; color: #90a9b9; font-size: 14px; text-align: center; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+        <h1>🌙 Dan·早睡</h1>
+        <span style="background: #2e4a5c; padding: 8px 18px; border-radius: 50px; color: #ffefb0;">目标 22:30</span>
+    </div>
+    
+    <!-- PWA 安装提示（浏览器支持时会自动显示） -->
+    <div id="installHint" class="install-hint">
+        📲 点击下方按钮，将「早睡打卡」添加到桌面
+        <button id="installBtn" style="background: #ffb347; border: none; border-bottom: 3px solid #b86b1f; padding: 6px 16px; border-radius: 50px; color: #1a1e2c; font-weight: bold; margin-left: auto;">安装</button>
+    </div>
+
+    <div class="time-box">
+        <span style="color:#c8dbe9;">📅 现在</span>
+        <span class="now" id="currentTime">--:--:--</span>
+        <span class="target">🎯 22:30</span>
+    </div>
+
+    <div class="card">
+        <div class="score-area">
+            <span class="score-label">🏆 总积分</span>
+            <span class="score-number" id="totalPoints">0</span>
+        </div>
+        <div class="streak">
+            <div class="streak-item">
+                <div class="streak-label">🔥 当前连续</div>
+                <div class="streak-value" id="currentStreak">0</div>
+            </div>
+            <div class="streak-item">
+                <div class="streak-label">⚡ 最长连续</div>
+                <div class="streak-value" id="maxStreak">0</div>
+            </div>
+        </div>
+    </div>
+
+    <button class="btn" id="checkinBtn">🌜 打卡早睡</button>
+
+    <div class="history">
+        <h3>📆 本月打卡日历</h3>
+        <div id="calendar" class="calendar"></div>
+        <div style="display:flex; justify-content: flex-end; margin-top: 15px;">
+            <button class="reset-btn" id="resetSecret">⚙️ 重置</button>
+        </div>
+    </div>
+    <footer>✨ 今天早睡，明天精神 · Dan</footer>
+</div>
+
+<script>
+    // ---------- PWA 安装逻辑 ----------
+    let deferredPrompt;
+    const installHint = document.getElementById('installHint');
+    const installBtn = document.getElementById('installBtn');
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        installHint.classList.add('show');
+    });
+
+    installBtn.addEventListener('click', async () => {
+        if (!deferredPrompt) return;
+        deferredPrompt.prompt();
+        const { outcome } = await deferredPrompt.userChoice;
+        console.log(`用户响应: ${outcome}`);
+        deferredPrompt = null;
+        installHint.classList.remove('show');
+    });
+
+    window.addEventListener('appinstalled', () => {
+        installHint.classList.remove('show');
+        console.log('PWA 安装成功！');
+    });
+
+    // ---------- 打卡核心逻辑 ----------
+    const STORAGE_KEY = 'dan_sleep_checkin_v2';
+    const TARGET_HOUR = 22, TARGET_MINUTE = 30;
+
+    function getTodayKey() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+    function isBeforeBedtime(now) { const h = now.getHours(), m = now.getMinutes(); return (h < TARGET_HOUR) || (h === TARGET_HOUR && m <= TARGET_MINUTE); }
+
+    function loadData() {
+        const defaultData = { records: {}, totalPoints: 0, currentStreak: 0, maxStreak: 0, lastCheckinDate: null };
+        try { return { ...defaultData, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') }; } catch(e){ return defaultData; }
+    }
+    function saveData(data) { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+
+    function recalcStreak(data) {
+        const dates = Object.keys(data.records).sort();
+        if (dates.length === 0) { data.currentStreak = 0; data.maxStreak = 0; data.lastCheckinDate = null; return; }
+        let streak = 0, checkDate = new Date();
+        while (true) {
+            const y = checkDate.getFullYear(), m = String(checkDate.getMonth()+1).padStart(2,'0'), d = String(checkDate.getDate()).padStart(2,'0');
+            if (data.records[`${y}-${m}-${d}`]) { streak++; checkDate.setDate(checkDate.getDate() - 1); } else break;
+        }
+        data.currentStreak = streak;
+        let maxStreak = 0, current = 0, prevDay = null;
+        for (let i = 0; i < dates.length; i++) {
+            const cur = dates[i];
+            if (prevDay) {
+                const diff = Math.round((new Date(cur) - new Date(prevDay)) / (1000*60*60*24));
+                current = diff === 1 ? current + 1 : 1;
+            } else current = 1;
+            maxStreak = Math.max(maxStreak, current);
+            prevDay = cur;
+        }
+        data.maxStreak = Math.max(maxStreak, data.maxStreak || 0);
+        data.lastCheckinDate = dates[dates.length-1];
+    }
+
+    function checkin() {
+        const now = new Date(), todayKey = getTodayKey(), data = loadData();
+        if (data.records[todayKey]) { alert('🌙 今天已经打过卡啦，明天继续！'); renderAll(); return; }
+        if (!isBeforeBedtime(now)) { alert(`❌ 现在 ${now.toLocaleTimeString()}，已超过 22:30。\n早睡打卡必须在 22:30 之前完成哦。`); renderAll(); return; }
+        data.records[todayKey] = true;
+        data.totalPoints = (data.totalPoints || 0) + 1;
+        recalcStreak(data);
+        saveData(data);
+        alert(`✅ 打卡成功！今日早睡 ✔ +1 积分\n当前连续: ${data.currentStreak} 天`);
+        renderAll();
+    }
+
+    function renderAll() {
+        const data = loadData(); recalcStreak(data); saveData(data);
+        document.getElementById('currentTime').innerText = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+        document.getElementById('totalPoints').innerText = data.totalPoints || 0;
+        document.getElementById('currentStreak').innerText = data.currentStreak || 0;
+        document.getElementById('maxStreak').innerText = data.maxStreak || 0;
+        const btn = document.getElementById('checkinBtn');
+        const todayKey = getTodayKey();
+        if (data.records[todayKey]) { btn.innerText = '✅ 今日已打卡'; btn.disabled = true; } 
+        else { btn.innerText = '🌜 打卡早睡'; btn.disabled = false; }
+        
+        const now = new Date(), year = now.getFullYear(), month = now.getMonth() + 1;
+        const daysInMonth = new Date(year, month, 0).getDate();
+        let html = '';
+        for (let d = 1; d <= daysInMonth; d++) {
+            const key = `${year}-${String(month).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+            const weekdays = ['日','一','二','三','四','五','六'];
+            const dayOfWeek = new Date(year, month-1, d).getDay();
+            html += `<div class="day-badge ${data.records[key] ? 'done' : ''}">${month}/${d} 周${weekdays[dayOfWeek]}${data.records[key] ? ' ✔' : ''}</div>`;
+        }
+        document.getElementById('calendar').innerHTML = html;
+    }
+
+    // ---------- 重置 ----------
+    function resetData() { if (confirm('⚠️ 确定重置所有打卡记录吗？')) { localStorage.removeItem(STORAGE_KEY); renderAll(); alert('已重置，重新开始早睡计划吧 🌙'); } }
+
+    window.onload = function() {
+        renderAll();
+        document.getElementById('checkinBtn').addEventListener('click', checkin);
+        document.getElementById('resetSecret').addEventListener('click', resetData);
+        setInterval(() => { document.getElementById('currentTime').innerText = new Date().toLocaleTimeString('zh-CN', { hour12: false }); }, 1000);
+    };
+</script>
+
+<!-- manifest.json 动态生成（为了让 PWA 可安装） -->
+<script type="application/ld+json" id="manifest-generator">
+    (function(){
+        const manifest = {
+            "name": "Dan早睡打卡器",
+            "short_name": "早睡打卡",
+            "description": "每晚22:30前打卡，培养早睡习惯",
+            "start_url": ".",
+            "display": "standalone",
+            "background_color": "#1a2639",
+            "theme_color": "#1e3c72",
+            "icons": [
+                {
+                    "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='45' fill='%231e3c72'/%3E%3Ctext x='50' y='67' font-size='52' text-anchor='middle' fill='%23ffdab9' font-family='Arial'%3E🌙%3C/text%3E%3C/svg%3E",
+                    "sizes": "192x192",
+                    "type": "image/svg+xml"
+                },
+                {
+                    "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='45' fill='%231e3c72'/%3E%3Ctext x='50' y='67' font-size='52' text-anchor='middle' fill='%23ffdab9' font-family='Arial'%3E🌙%3C/text%3E%3C/svg%3E",
+                    "sizes": "512x512",
+                    "type": "image/svg+xml"
+                }
+            ]
+        };
+        const link = document.createElement('link');
+        link.rel = 'manifest';
+        link.href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(manifest));
+        document.head.appendChild(link);
+    })();
+</script>
+</body>
+</html>
